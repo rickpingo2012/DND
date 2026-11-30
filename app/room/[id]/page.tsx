@@ -130,6 +130,7 @@ export default function RoomPage() {
     document.execCommand('insertText', false, sanitizePlainText(text, ''));
   };
 
+  //Set a new Campaign Name
   const commitCampaignName = () => {
     if (!isHost || !titleRef.current) return;
 
@@ -147,10 +148,12 @@ export default function RoomPage() {
     }
   };
 
+  // Handle to receive message of server
   const handleReceiveMessage = (data: ChatMessage) => {
     setMessages((prev) => [...prev, data]);
   };
 
+  // Sync the map with map server
   const handleSyncMap = (updatedToken: Token) => {
     setTokens((prev) => {
       const exists = prev.some((t) => t.id === updatedToken.id);
@@ -162,6 +165,7 @@ export default function RoomPage() {
     });
   };
 
+  // Delete token
   const handleDeleteToken = (tokenId: string) => {
     setTokens((prev) => prev.filter((t) => t.id !== tokenId));
     setSelectedTokenId((prev) => (prev === tokenId ? null : prev));
@@ -172,6 +176,7 @@ export default function RoomPage() {
     }
   };
 
+  // When start hold the token, for delete the token
   const startHold = (tokenId: string) => {
     didLongPressRef.current = false;
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
@@ -183,13 +188,13 @@ export default function RoomPage() {
     }, 500);
   };
 
+  // When click of after hold, cancel the delete button exhibit
   const cancelHold = () => {
     if (holdTimerRef.current) {
       clearTimeout(holdTimerRef.current);
       holdTimerRef.current = null;
     }
   };
-
 
   useEffect(() => {
     const hostFlag = sessionStorage.getItem('isHost') === 'true';
@@ -241,7 +246,6 @@ export default function RoomPage() {
       if (data?.hostId) setHostId(data.hostId);
     };
 
-
     const enterRoom = () => {
       if (!active || !socket.connected || !socket.id || joinedSocketId === socket.id) return;
       connStatus = ConnStatus.Connecting;
@@ -286,7 +290,6 @@ export default function RoomPage() {
       setSelectedTokenId((prev) => (prev === tokenId ? null : prev));
       setTokenToDeleteId((prev) => (prev === tokenId ? null : prev));
     };
-
 
     socket.on('connect', enterRoom);
     socket.on('connect_error', handleConnectError);
@@ -433,15 +436,28 @@ export default function RoomPage() {
         </div>
 
         {/* Action Button: Edit Character Sheet */}
+        {!isHost && (
+          <div className="mt-4 md:mt-0 flex items-center gap-3">
+            <a
+              href="/character"
+              className="px-5 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 font-medium text-sm transition-all duration-200 shadow-sm flex items-center gap-2"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+              Edit Character Sheet
+            </a>
+          </div>
+        )}
         <div className="mt-4 md:mt-0 flex items-center gap-3">
           <a
-            href="/character"
+            href="/books"
             className="px-5 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 font-medium text-sm transition-all duration-200 shadow-sm flex items-center gap-2"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
             </svg>
-            Edit Character Sheet
+            Read the books
           </a>
         </div>
       </header>

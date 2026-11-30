@@ -52,6 +52,33 @@ app.get('/health', (_req, res) => {
   res.status(200).json({ status: "ok", rooms: rooms.size });
 });
 
+// A POST to verify if a room exists
+app.post('/room_exists', (req: Request, res: Response) => {
+  const code = typeof req.body?.roomCode === "string"
+    ? req.body.roomCode.trim().toUpperCase()
+    : "";
+
+  if (!code) {
+    return res.status(400).json({
+      ok: false,
+      exists: false,
+      error: "Invalid room code",
+    });
+  }
+
+  const room = rooms.get(code);
+  const exists = Boolean(room);
+  const isFull = room ? room.players.size >= MAX_PLAYERS : false;
+
+  return res.status(200).json({
+    ok: true,
+    exists,
+    isFull,
+    playerCount: room?.players.size ?? 0,
+    maxPlayers: MAX_PLAYERS,
+  });
+});
+
 // Create the server and set the CORS
 const server = createServer(app);
 const io = new Server<Record<string, never>, Record<string, never>, Record<string, never>, SocketData>(server, {
