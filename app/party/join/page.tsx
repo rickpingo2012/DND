@@ -32,23 +32,26 @@ export default function JoinRoomPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ code: cleanCode }),
+        body: JSON.stringify({ roomCode: cleanCode }),
       });
-      if (!res.ok || !res.exists) {
-        const msg = "This room doesn't exist.";
+
+      const data = await res.json();
+
+      if (!res.ok || !data.exists) {
+        const msg = data.error || "This room doesn't exist.";
         setErrorMsg(msg);
         showNotification(msg);
         setIsLoading(false);
         return;
       }
 
-      if (res.isFull) {
+      if (data.isFull) {
         const msg = "This room is full";
         setErrorMsg(msg);
         showNotification(msg);
         setIsLoading(false);
         return;
-      };
+      }
 
       router.push(`/room/${cleanCode}`);
     } catch {
