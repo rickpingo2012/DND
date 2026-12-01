@@ -4,6 +4,29 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useNotification } from '../../../src/contexts/NotificationContext';
 
+function getApiUrl() {
+  const configuredUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
+  if (configuredUrl) return configuredUrl;
+
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname;
+    const forwardedHostname = hostname.replace(/-\d+(?=\.app\.github\.dev$)/, '-3001');
+    if (forwardedHostname !== hostname) {
+      return `${window.location.protocol}//${forwardedHostname}`;
+    }
+
+    if (hostname.endsWith('.app.github.dev')) {
+      return `${window.location.protocol}//${hostname.replace(/\.app\.github\.dev$/, '-3001.app.github.dev')}`;
+    }
+
+    if (hostname.endsWith('.github.dev')) {
+      return `${window.location.protocol}//${hostname.replace(/\.github\.dev$/, '-3001.github.dev')}`;
+    }
+  }
+
+  return 'http://localhost:3001';
+}
+
 export default function JoinRoomPage() {
   const [roomCode, setRoomCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -27,7 +50,7 @@ export default function JoinRoomPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch('http://localhost:3001/room_exists', {
+      const res = await fetch(`${getApiUrl()}/room_exists`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
