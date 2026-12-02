@@ -100,12 +100,7 @@ app.post("/room_exists", (req: Request, res: Response) => {
 
 // Create the server and set the CORS
 const server = createServer(app);
-const io = new Server<
-  Record<string, never>,
-  Record<string, never>,
-  Record<string, never>,
-  SocketData
->(server, {
+const io = new Server<any, any, any, SocketData>(server, {
   cors: {
     origin: (origin, callback) => {
       const allowed =
@@ -118,6 +113,7 @@ const io = new Server<
     methods: ["GET", "POST"],
   },
 });
+
 
 // Transform the room into a plain serializable object
 function serializeRoom(room: RoomState): SerializedRoom {

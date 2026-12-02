@@ -10,16 +10,18 @@ declare module "express" {
     json(body: any): Response;
   }
 
-  export interface Express {
+  export interface Express extends http.RequestListener {
     use(...handlers: any[]): Express;
     get(path: string, handler: (req: Request, res: Response) => any): Express;
     post(path: string, handler: (req: Request, res: Response) => any): Express;
     listen(port: number, callback?: () => void): http.Server;
   }
 
-  export default function express(): Express;
+  function express(): Express;
 
-  export namespace express {
+  namespace express {
     export function json(): any;
   }
+
+  export = express;
 };
