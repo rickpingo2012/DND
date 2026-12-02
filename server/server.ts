@@ -135,11 +135,11 @@ io.on("connection", (socket) => {
   console.log(`[Socket] User connect: ${socket.id}`);
 
   // When the Host creates a room, save the room in rooms
-  socket.on(
+    socket.on(
     "create_room",
     (
       payload: { playerName?: string; roomCode?: string },
-      ack?: (res: Record<string, unknown>) => void
+      ack?: (...args: any[]) => void
     ) => {
       const code =
         typeof payload?.roomCode === "string"
@@ -174,12 +174,11 @@ io.on("connection", (socket) => {
     }
   );
 
-  // When some player log in room, redirect he to correct room
   socket.on(
     "join_room",
     (
       payload: { playerName?: string; roomCode?: string },
-      ack?: (res: Record<string, unknown>) => void
+      ack?: (...args: any[]) => void
     ) => {
       const code =
         typeof payload?.roomCode === "string"
@@ -217,6 +216,7 @@ io.on("connection", (socket) => {
       ack?.({ ok: true, room: serializeRoom(room) });
     }
   );
+
 
   // Send message to all players when a player sends a message
   socket.on("send_message", (data: { roomCode: string; text: string }) => {
