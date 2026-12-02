@@ -126,7 +126,6 @@ export default function BooksPage() {
                 src={`${selectedBook.pdfUrl}#toolbar=0`}
                 className="w-full h-full border-none"
                 title={selectedBook.title}
-                target="_blank"
               />
             </div>
 

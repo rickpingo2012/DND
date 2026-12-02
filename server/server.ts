@@ -1,12 +1,14 @@
 // Necessary imports to work
-import express, { Request, Response } from "express";;
+import express, { Request, Response } from "express";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import cors from "cors";
 
 // Set the server port, max players in room and the client origin
 const PORT = Number(process.env.PORT) || 3001;
-const CLIENT_ORIGINS = (process.env.CLIENT_ORIGIN || "http://localhost:3000,https://localhost:3000")
+const CLIENT_ORIGINS = (
+  process.env.CLIENT_ORIGIN || "http://localhost:3000,https://localhost:3000"
+)
   .split(",")
   .map((origin) => origin.trim());
 const MAX_PLAYERS = 10;
@@ -18,45 +20,62 @@ interface MapElement {
   imageUrl: string;
   x: number;
   y: number;
-  type: 'hero' | 'monster' | 'animal' | 'npc';
-};
+  type: "hero" | "monster" | "animal" | "npc";
+}
+
+interface RoomPlayer {
+  id: string;
+  name: string;
+}
 
 // Interface to standardize the room
 interface RoomState {
   code: string;
   hostId: string;
   campaignName: string;
-  players: Map<string, { id: string; name: string }>;
+  players: Map<string, RoomPlayer>;
   tokens: MapElement[];
-};
+}
+
+interface SerializedRoom {
+  code: string;
+  hostId: string;
+  campaignName: string;
+  players: RoomPlayer[];
+  tokens: MapElement[];
+}
 
 interface SocketData {
   roomCode?: string;
   playerName?: string;
-};
+}
 
 interface RoomAck {
   ok: boolean;
   error?: string;
   roomCode?: string;
-  room?: unknown;
-};
+  room?: SerializedRoom;
+}
 
 // Set the express
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-// A GET rote to verify if the system are working
-app.get('/health', (_req, res) => {
+// A Map to save the rooms
+const rooms = new Map<string, RoomState>();
+
+// A GET route to verify if the system is working
+app.get("/health", (_req: Request, res: Response) => {
   res.status(200).json({ status: "ok", rooms: rooms.size });
 });
 
 // A POST to verify if a room exists
-app.post('/room_exists', (req: Request, res: Response) => {
-  const code = typeof req.body?.roomCode === "string"
-    ? req.body.roomCode.trim().toUpperCase()
-    : "";
+app.post("/room_exists", (req: Request, res: Response) => {
+  const code =
+    typeof req.body?.roomCode === "string"
+      ? req.body.roomCode.trim().toUpperCase()
+      : "";
 
   if (!code) {
     return res.status(400).json({
@@ -81,7 +100,12 @@ app.post('/room_exists', (req: Request, res: Response) => {
 
 // Create the server and set the CORS
 const server = createServer(app);
-const io = new Server<Record<string, never>, Record<string, never>, Record<string, never>, SocketData>(server, {
+const io = new Server<
+  Record<string, never>,
+  Record<string, never>,
+  Record<string, never>,
+  SocketData
+>(server, {
   cors: {
     origin: (origin, callback) => {
       const allowed =
@@ -95,11 +119,8 @@ const io = new Server<Record<string, never>, Record<string, never>, Record<strin
   },
 });
 
-// A Map to svae the rooms
-const rooms = new Map<string, RoomState>();
-
-// Transform the rooms in a common Array
-function serializeRoom(room: RoomState) {
+// Transform the room into a plain serializable object
+function serializeRoom(room: RoomState): SerializedRoom {
   return {
     code: room.code,
     hostId: room.hostId,
@@ -107,61 +128,76 @@ function serializeRoom(room: RoomState) {
     players: Array.from(room.players.values()),
     tokens: room.tokens,
   };
-};
+}
 
-// When player connect, active the Socket
+// When player connects, activate the Socket
 io.on("connection", (socket) => {
   console.log(`[Socket] User connect: ${socket.id}`);
 
-  // When the Host create a room, save the room in rooms
-  socket.on("create_room", (payload: { playerName?: string, roomCode?: string }, ack?: (res: RoomAck) => void) => {
-    const code = payload?.roomCode?.trim().toUpperCase();
-    if (!code) return ack?.({ ok: false, error: "Invalid room code" });
+  // When the Host creates a room, save the room in rooms
+  socket.on(
+    "create_room",
+    (
+      payload: { playerName?: string; roomCode?: string },
+      ack?: (res: RoomAck) => void
+    ) => {
+      const code = payload?.roomCode?.trim().toUpperCase();
+      if (!code) return ack?.({ ok: false, error: "Invalid room code" });
 
-    const playerName = payload?.playerName?.trim() || "Host";
+      const playerName = payload?.playerName?.trim() || "Host";
 
-    const room: RoomState = {
-      code,
-      hostId: socket.id,
-      campaignName: 'Campaign Master',
-      players: new Map([[socket.id, { id: socket.id, name: playerName }]]),
-      tokens: [],
-    };
+      const room: RoomState = {
+        code,
+        hostId: socket.id,
+        campaignName: "Campaign Master",
+        players: new Map<string, RoomPlayer>([[socket.id, { id: socket.id, name: playerName }]]),
+        tokens: [],
+      };
 
-    rooms.set(code, room);
-    socket.join(code);
-    socket.data.roomCode = code;
-    socket.data.playerName = playerName;
+      rooms.set(code, room);
+      socket.join(code);
+      socket.data.roomCode = code;
+      socket.data.playerName = playerName;
 
-    ack?.({ ok: true, roomCode: code, room: serializeRoom(room) });
-  });
+      ack?.({ ok: true, roomCode: code, room: serializeRoom(room) });
+    }
+  );
 
-  // When some player enter in room, verify if that room exists and if the room is not full. If not, enter in room
-  socket.on("join_room", (payload: { playerName?: string, roomCode?: string }, ack?: (res: RoomAck) => void) => {
-    const code = payload?.roomCode?.trim().toUpperCase();
-    const room = code ? rooms.get(code) : undefined;
+  // When a player enters a room, verify if that room exists and is not full
+  socket.on(
+    "join_room",
+    (
+      payload: { playerName?: string; roomCode?: string },
+      ack?: (res: RoomAck) => void
+    ) => {
+      const code = payload?.roomCode?.trim().toUpperCase();
+      const room = code ? rooms.get(code) : undefined;
 
-    if (!room) return ack?.({ ok: false, error: "Room not found" });
-    if (room.players.size >= MAX_PLAYERS) return ack?.({ ok: false, error: "This room is full" });
+      if (!room) return ack?.({ ok: false, error: "Room not found" });
+      if (room.players.size >= MAX_PLAYERS) {
+        return ack?.({ ok: false, error: "This room is full" });
+      }
 
-    const playerName = payload?.playerName?.trim() || `Player ${room.players.size + 1}`;
-    room.players.set(socket.id, { id: socket.id, name: playerName });
-    socket.join(code);
-    
-    console.log(`[Room] User ${socket.id} entered in room: ${code}`);
-    socket.data.roomCode = code;
-    socket.data.playerName = playerName;
+      const playerName =
+        payload?.playerName?.trim() || `Player ${room.players.size + 1}`;
+      room.players.set(socket.id, { id: socket.id, name: playerName });
+      socket.join(code);
 
-    socket.emit("room_state", serializeRoom(room));
+      console.log(`[Room] User ${socket.id} entered in room: ${code}`);
+      socket.data.roomCode = code;
+      socket.data.playerName = playerName;
+
+      socket.emit("room_state", serializeRoom(room));
       io.to(code).emit("player_joined", {
         player: { id: socket.id, name: playerName },
         players: Array.from(room.players.values()),
       });
 
-    ack?.({ ok: true, room: serializeRoom(room) });
-  });
+      ack?.({ ok: true, room: serializeRoom(room) });
+    }
+  );
 
-  // Send message to all players when some playee send message
+  // Send message to all players when a player sends a message
   socket.on("send_message", (data: { roomCode: string; text: string }) => {
     const code = data?.roomCode?.trim().toUpperCase();
     const text = data?.text?.trim();
@@ -174,7 +210,10 @@ io.on("connection", (socket) => {
       id: `${Date.now()}-${socket.id}`,
       sender,
       text,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timestamp: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
       isSystem: false,
     });
   });
@@ -215,41 +254,54 @@ io.on("connection", (socket) => {
     const roomCode = data?.roomCode?.trim().toUpperCase();
     const sides = data?.sides;
     const validSides = [4, 6, 8, 10, 12, 20, 100];
-    if (!roomCode || sides === undefined || !socket.rooms.has(roomCode) || !validSides.includes(sides)) return;
+    if (
+      !roomCode ||
+      sides === undefined ||
+      !socket.rooms.has(roomCode) ||
+      !validSides.includes(sides)
+    ) {
+      return;
+    }
 
     const result = Math.floor(Math.random() * sides) + 1;
     const systemMsg = {
       id: `Sys-${result}/${Date.now()}`,
       sender: "System",
       text: `${socket.data.playerName || "Player"} rolled D${sides}: ${result}`,
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      timestamp: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
       isSystem: true,
     };
 
     io.to(roomCode).emit("receive_message", systemMsg);
   });
 
-  socket.on("update_campaign_name", (data: { roomCode: string; name: string }) => {
-    const code = data?.roomCode?.trim().toUpperCase();
-    if (!code || !socket.rooms.has(code)) return;
+  socket.on(
+    "update_campaign_name",
+    (data: { roomCode: string; name: string }) => {
+      const code = data?.roomCode?.trim().toUpperCase();
+      if (!code || !socket.rooms.has(code)) return;
 
-    const room = rooms.get(code);
-    if (!room || room.hostId !== socket.id) return;
+      const room = rooms.get(code);
+      if (!room || room.hostId !== socket.id) return;
 
-    const cleanName = String(data?.name ?? "")
-      .replace(/[\r\n]+/g, " ")
-      .trim()
-      .slice(0, 80);
+      const cleanName = String(data?.name ?? "")
+        .replace(/[\r\n]+/g, " ")
+        .trim()
+        .slice(0, 80);
 
-    if (!cleanName) return;
+      if (!cleanName) return;
 
-    room.campaignName = cleanName;
-    io.to(code).emit("campaign_name_updated", { campaignName: cleanName });
-  });
+      room.campaignName = cleanName;
+      io.to(code).emit("campaign_name_updated", { campaignName: cleanName });
+    }
+  );
 
-  // When player disconnect, if is the Host or if was the last player, delete the room.
+  // When player disconnects, if Host or last player, delete the room
   socket.on("disconnect", () => {
-    const code = socket.data.roomCode as string | undefined;
+    const code = socket.data.roomCode;
     console.log(`[Socket] Disconnected: ${socket.id}`);
 
     if (!code) return;
@@ -273,5 +325,5 @@ io.on("connection", (socket) => {
 
 // Run the server
 server.listen(PORT, () => {
-  console.log(`Server running in port: ${PORT}`)
+  console.log(`Server running in port: ${PORT}`);
 });
