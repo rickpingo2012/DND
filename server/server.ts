@@ -199,10 +199,12 @@ io.on("connection", (socket) => {
 
   // Send message to all players when a player sends a message
   socket.on("send_message", (data: { roomCode: string; text: string }) => {
-    const code = data?.roomCode?.trim().toUpperCase();
     const text = data?.text?.trim();
-    if (!code || !text || !socket.rooms.has(code)) return;
+    const code =
+      typeof data?.roomCode === "string" ? data.roomCode.trim().toUpperCase() : "";
+    if (!code || !socket.rooms.has(code)) return;
 
+    
     const room = rooms.get(code);
     const sender = room?.players.get(socket.id)?.name || "Player";
 
