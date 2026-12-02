@@ -280,7 +280,7 @@ io.on("connection", (socket) => {
 
   socket.on(
     "update_campaign_name",
-    (data: { roomCode: string; name: string }) => {
+    (data: { roomCode?: string; name?: string }) => {
       const code = data?.roomCode?.trim().toUpperCase();
       if (!code || !socket.rooms.has(code)) return;
 

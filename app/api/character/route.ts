@@ -11,11 +11,12 @@ type AbilityScores = {
   charisma: number;
 };
 
-interface AttackPayload {
+type AttackPayload = {
   name: string;
   bonus: string;
   damage: string;
-}
+};
+
 
 interface CreateCharacterBody extends AbilityScores {
   name: string;
@@ -185,11 +186,17 @@ export async function POST(request: Request) {
             initiative: getModifier(abilityScores.dexterity),
             speed: body.speed,
             proficiencyBonus: body.proficiencyBonus,
-            attacks: Array.isArray(body.attacks)
+            attacks: (Array.isArray(body.attacks)
               ? body.attacks
               : body.attacksName
-                ? [{ name: body.attacksName, bonus: body.attacksBonus ?? '', damage: body.attacksDamage ?? '' }]
-                : [],
+              ? [
+                  {
+                    name: body.attacksName,
+                    bonus: body.attacksBonus ?? '',
+                    damage: body.attacksDamage ?? '',
+                  },
+                ]
+                : []) as unknown as Prisma.InputJsonValue,
             deathSaves: {
               successes: body.deathSaves?.successes ?? 0,
               failures: body.deathSaves?.failures ?? 0,
