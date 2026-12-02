@@ -139,18 +139,29 @@ io.on("connection", (socket) => {
     "create_room",
     (
       payload: { playerName?: string; roomCode?: string },
-      ack?: (res: RoomAck) => void
+      ack?: (res: Record<string, unknown>) => void
     ) => {
-      const code = payload?.roomCode?.trim().toUpperCase();
-      if (!code) return ack?.({ ok: false, error: "Invalid room code" });
+      const code =
+        typeof payload?.roomCode === "string"
+          ? payload.roomCode.trim().toUpperCase()
+          : "";
+      if (!code) {
+        ack?.({ ok: false, error: "Invalid room code" });
+        return;
+      }
 
-      const playerName = payload?.playerName?.trim() || "Host";
+      const playerName =
+        typeof payload?.playerName === "string" && payload.playerName.trim()
+          ? payload.playerName.trim()
+          : "Host";
 
       const room: RoomState = {
         code,
         hostId: socket.id,
         campaignName: "Campaign Master",
-        players: new Map<string, RoomPlayer>([[socket.id, { id: socket.id, name: playerName }]]),
+        players: new Map<string, RoomPlayer>([
+          [socket.id, { id: socket.id, name: playerName }],
+        ]),
         tokens: [],
       };
 
@@ -163,23 +174,33 @@ io.on("connection", (socket) => {
     }
   );
 
-  // When a player enters a room, verify if that room exists and is not full
+  // When some player log in room, redirect he to correct room
   socket.on(
     "join_room",
     (
       payload: { playerName?: string; roomCode?: string },
-      ack?: (res: RoomAck) => void
+      ack?: (res: Record<string, unknown>) => void
     ) => {
-      const code = payload?.roomCode?.trim().toUpperCase();
+      const code =
+        typeof payload?.roomCode === "string"
+          ? payload.roomCode.trim().toUpperCase()
+          : "";
       const room = code ? rooms.get(code) : undefined;
 
-      if (!room) return ack?.({ ok: false, error: "Room not found" });
+      if (!room) {
+        ack?.({ ok: false, error: "Room not found" });
+        return;
+      }
       if (room.players.size >= MAX_PLAYERS) {
-        return ack?.({ ok: false, error: "This room is full" });
+        ack?.({ ok: false, error: "This room is full" });
+        return;
       }
 
       const playerName =
-        payload?.playerName?.trim() || `Player ${room.players.size + 1}`;
+        typeof payload?.playerName === "string" && payload.playerName.trim()
+          ? payload.playerName.trim()
+          : `Player ${room.players.size + 1}`;
+
       room.players.set(socket.id, { id: socket.id, name: playerName });
       socket.join(code);
 
